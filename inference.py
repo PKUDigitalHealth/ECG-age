@@ -2,14 +2,14 @@
 ECG Age Prediction Inference Script
 
 Usage:
-    # Single ECG file (numpy .npy, shape: [12, 5000])
-    python inference.py --checkpoint checkpoints/ckpt.best.pth.tar --ecg_path path/to/ecg.npy
+    # Verify model loads correctly (random input)
+    python inference.py --checkpoint checkpoints/ecg_age_model.pth --demo
 
-    # Random demo (verify model loads correctly)
-    python inference.py --checkpoint checkpoints/ckpt.best.pth.tar --demo
+    # Single ECG file (numpy .npy, shape: [12, L])
+    python inference.py --checkpoint checkpoints/ecg_age_model.pth --ecg_path path/to/ecg.npy
 
     # Batch inference
-    python inference.py --checkpoint checkpoints/ckpt.best.pth.tar --ecg_dir path/to/ecg_dir/ --output results.npy
+    python inference.py --checkpoint checkpoints/ecg_age_model.pth --ecg_dir path/to/ecg_dir/ --output results.npy
 """
 
 import argparse
@@ -43,28 +43,18 @@ def build_model():
 def load_checkpoint(model, checkpoint_path, device="cpu"):
     """Load model weights from checkpoint.
 
-    The checkpoint contains a 'state_dict' key with the model weights.
-    During fine-tuning from ECGFounder, the dense layer dimensions were
-    mismatched (150 -> 1) and had to be reinitialized, so we use
-    strict=False to allow this.
+    The .pth file contains only the model state_dict (no optimizer/epoch).
 
     Args:
         model: the model architecture
-        checkpoint_path: path to .pth.tar checkpoint
+        checkpoint_path: path to .pth file
         device: device to map weights to
 
     Returns:
         model with loaded weights
     """
     print(f"Loading checkpoint from: {checkpoint_path}")
-    checkpoint = torch.load(checkpoint_path, map_location=device)
-
-    if "state_dict" in checkpoint:
-        state_dict = checkpoint["state_dict"]
-    elif "model" in checkpoint:
-        state_dict = checkpoint["model"]
-    else:
-        state_dict = checkpoint
+    state_dict = torch.load(checkpoint_path, map_location=device, weights_only=True)
 
     # Handle potential key prefix (e.g., 'module.' from DataParallel)
     new_state_dict = {}
@@ -145,8 +135,8 @@ def main():
     parser.add_argument(
         "--checkpoint",
         type=str,
-        default="checkpoints/ckpt.best.pth.tar",
-        help="Path to model checkpoint (.pth.tar)",
+        default="checkpoints/ecg_age_model.pth",
+        help="Path to model checkpoint (.pth)",
     )
     parser.add_argument("--device", type=str, default="cpu", help="Device (cpu/cuda/mps)")
     parser.add_argument("--ecg_path", type=str, default=None, help="Path to a single ECG .npy file [12, L]")
